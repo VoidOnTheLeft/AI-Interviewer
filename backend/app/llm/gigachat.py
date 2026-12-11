@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Sequence
 
 from gigachat import GigaChat
+from gigachat.context import chat_url_cvar
 from gigachat.exceptions import RateLimitError
 
 from app.config import Settings, get_settings
@@ -38,40 +39,34 @@ class GigaChatProvider(LLMProvider):
 
     async def _request(self, messages: Sequence[ChatMessage]) -> str:
         try:
-            async with GigaChat(
-                credentials=self._credentials,
-                scope=self._settings.gigachat_scope,
-                model=self._settings.gigachat_model,
-                base_url=self._settings.gigachat_base_url,
-                auth_url=self._settings.gigachat_auth_url,
-                verify_ssl_certs=True,
-                ca_bundle_file=self._settings.gigachat_ca_bundle_file,
-                max_retries=0,
-            ) as client:
-                response = await client.achat.create(
-                    {"model": self._settings.gigachat_model, "messages": list(messages)}
-                )
+            chat_url_token = chat_url_cvar.set("/v1/chat/completions")
+            try:
+                async with GigaChat(
+                    credentials=self._credentials,
+                    scope=self._settings.gigachat_scope,
+                    model=self._settings.gigachat_model,
+                    base_url=self._settings.gigachat_base_url,
+                    auth_url=self._settings.gigachat_auth_url,
+                    verify_ssl_certs=True,
+                    ca_bundle_file=self._settings.gigachat_ca_bundle_file,
+                    max_retries=0,
+                ) as client:
+                    response = await client.achat(
+                        {"model": self._settings.gigachat_model, "messages": list(messages)}
+                    )
+            finally:
+                chat_url_cvar.reset(chat_url_token)
         except RateLimitError as error:
             raise GigaChatRateLimitError("GigaChat ограничил частоту запросов") from error
 
-        if not response.messages:
-            raise GigaChatResponseError("GigaChat вернул ответ без сообщений")
-
         assistant_message = next(
-            (message for message in response.messages if message.role == "assistant"),
+            (choice.message for choice in response.choices if choice.message.role == "assistant"),
             None,
         )
         if assistant_message is None:
             raise GigaChatResponseError("GigaChat не вернул сообщение ассистента")
 
         content = assistant_message.content
-        if isinstance(content, str):
-            answer = content
-        elif content:
-            answer = "".join(part.text or "" for part in content)
-        else:
-            answer = ""
-
-        if not answer.strip():
+        if not content or not content.strip():
             raise GigaChatResponseError("GigaChat вернул пустой текстовый ответ")
-        return answer
+        return content

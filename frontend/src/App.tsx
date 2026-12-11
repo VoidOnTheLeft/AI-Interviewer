@@ -42,9 +42,28 @@ type SurveySummary = {
 };
 
 async function readJson<T>(response: Response): Promise<T> {
-  const data = await response.json();
+  const body = await response.text();
+  let data: unknown;
+  if (body.trim()) {
+    try {
+      data = JSON.parse(body);
+    } catch {
+      throw new Error(
+        `Сервер вернул не JSON (HTTP ${response.status}). Проверьте, что backend запущен.`,
+      );
+    }
+  }
   if (!response.ok) {
-    throw new Error(data.detail ?? "Не удалось выполнить запрос.");
+    const detail =
+      typeof data === "object" && data !== null && "detail" in data ? data.detail : null;
+    throw new Error(
+      typeof detail === "string"
+        ? detail
+        : `Ошибка сервера HTTP ${response.status}. Проверьте терминал backend.`,
+    );
+  }
+  if (data === undefined) {
+    throw new Error(`Сервер вернул пустой ответ (HTTP ${response.status}).`);
   }
   return data as T;
 }

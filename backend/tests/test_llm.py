@@ -92,11 +92,8 @@ def test_gigachat_sdk_request_uses_settings_and_retries_rate_limit(
     requests: list[dict[str, object]] = []
     client_options: list[dict[str, object]] = []
     response = SimpleNamespace(
-        messages=[
-            SimpleNamespace(
-                role="assistant",
-                content=[SimpleNamespace(text="Ответ GigaChat")],
-            )
+        choices=[
+            SimpleNamespace(message=SimpleNamespace(role="assistant", content="Ответ GigaChat"))
         ]
     )
 
@@ -111,8 +108,11 @@ def test_gigachat_sdk_request_uses_settings_and_retries_rate_limit(
         async def __aexit__(self, *args: object) -> None:
             return None
 
-        async def create(self, request: dict[str, object]) -> SimpleNamespace:
+        async def __call__(self, request: dict[str, object]) -> SimpleNamespace:
             nonlocal calls
+            from gigachat.context import chat_url_cvar
+
+            assert chat_url_cvar.get() == "/v1/chat/completions"
             requests.append(request)
             calls += 1
             if calls == 1:
@@ -125,7 +125,7 @@ def test_gigachat_sdk_request_uses_settings_and_retries_rate_limit(
         Settings(
             gigachat_credentials="synthetic-authorization-key",
             gigachat_scope="GIGACHAT_API_PERS",
-            gigachat_model="GigaChat",
+            gigachat_model="GigaChat-3-Ultra",
             gigachat_base_url="https://api.giga.chat/v1",
             gigachat_auth_url="https://ngw.devices.sberbank.ru:9443/api/v2/oauth",
         )
@@ -136,7 +136,7 @@ def test_gigachat_sdk_request_uses_settings_and_retries_rate_limit(
 
     assert answer == "Ответ GigaChat"
     assert calls == 2
-    assert requests[0] == {"model": "GigaChat", "messages": messages}
+    assert requests[0] == {"model": "GigaChat-3-Ultra", "messages": messages}
     assert client_options[0]["credentials"] == "synthetic-authorization-key"
     assert client_options[0]["scope"] == "GIGACHAT_API_PERS"
     assert client_options[0]["verify_ssl_certs"] is True

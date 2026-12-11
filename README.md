@@ -34,7 +34,8 @@ uv run uvicorn app.main:app --reload
 Для настоящих запросов установите `LLM_PROVIDER=gigachat` и заполните
 `GIGACHAT_CREDENTIALS` в локальном `.env` значением **Authorization Key** из
 проекта GigaChat API. Одного Client ID недостаточно; ключ не отправляйте в чат
-и не добавляйте в Git. Scope по умолчанию — `GIGACHAT_API_PERS`. При необходимости
+и не добавляйте в Git. Для личного Freemium используется модель
+`GigaChat-3-Ultra`; scope по умолчанию — `GIGACHAT_API_PERS`. При необходимости
 укажите путь к сертификату корневого центра через `GIGACHAT_CA_BUNDLE_FILE`;
 проверка TLS-сертификатов остаётся включённой.
 

@@ -30,6 +30,7 @@ class InterviewSession(Base):
     survey_id: Mapped[int] = mapped_column(ForeignKey("surveys.id"))
     current_question_index: Mapped[int] = mapped_column(default=0)
     clarification_count: Mapped[int] = mapped_column(default=0)
+    is_crisis: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )

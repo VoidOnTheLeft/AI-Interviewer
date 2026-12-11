@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = "sqlite:///./ai_interviewer.sqlite3"
     llm_provider: Literal["fake", "gigachat"] = "fake"
+    crisis_contacts: str = "+79211823587; +79300041838; +79118495926"
 
 
 @lru_cache

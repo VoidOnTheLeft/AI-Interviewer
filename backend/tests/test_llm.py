@@ -1,12 +1,18 @@
 import asyncio
 from collections.abc import Sequence
+from types import SimpleNamespace
 
 import pytest
+from gigachat.exceptions import RateLimitError
 from pydantic import BaseModel
 
+from app.config import Settings
 from app.llm.factory import create_llm_provider
 from app.llm.fake import FakeProvider
-from app.llm.gigachat import GigaChatProvider, GigaChatRateLimitError
+from app.llm.gigachat import (
+    GigaChatProvider,
+    GigaChatRateLimitError,
+)
 from app.llm.provider import ChatMessage, LLMResponseError
 
 
@@ -77,3 +83,66 @@ def test_gigachat_retries_once_after_rate_limit(monkeypatch: pytest.MonkeyPatch)
 
     assert response == "ответ"
     assert provider.calls == 2
+
+
+def test_gigachat_sdk_request_uses_settings_and_retries_rate_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = 0
+    requests: list[dict[str, object]] = []
+    client_options: list[dict[str, object]] = []
+    response = SimpleNamespace(
+        messages=[
+            SimpleNamespace(
+                role="assistant",
+                content=[SimpleNamespace(text="Ответ GigaChat")],
+            )
+        ]
+    )
+
+    class FakeClient:
+        def __init__(self, **kwargs: object) -> None:
+            client_options.append(kwargs)
+            self.achat = self
+
+        async def __aenter__(self) -> "FakeClient":
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+        async def create(self, request: dict[str, object]) -> SimpleNamespace:
+            nonlocal calls
+            requests.append(request)
+            calls += 1
+            if calls == 1:
+                raise RateLimitError("https://api.giga.chat/v1/chat/completions", 429, b"", None)
+            return response
+
+    monkeypatch.setattr("app.llm.gigachat.GigaChat", FakeClient)
+    monkeypatch.setattr("app.llm.gigachat.RATE_LIMIT_RETRY_DELAY_SECONDS", 0)
+    provider = GigaChatProvider(
+        Settings(
+            gigachat_credentials="synthetic-authorization-key",
+            gigachat_scope="GIGACHAT_API_PERS",
+            gigachat_model="GigaChat",
+            gigachat_base_url="https://api.giga.chat/v1",
+            gigachat_auth_url="https://ngw.devices.sberbank.ru:9443/api/v2/oauth",
+        )
+    )
+    messages: list[ChatMessage] = [{"role": "user", "content": "Тестовый запрос"}]
+
+    answer = asyncio.run(provider.get_response(messages))
+
+    assert answer == "Ответ GigaChat"
+    assert calls == 2
+    assert requests[0] == {"model": "GigaChat", "messages": messages}
+    assert client_options[0]["credentials"] == "synthetic-authorization-key"
+    assert client_options[0]["scope"] == "GIGACHAT_API_PERS"
+    assert client_options[0]["verify_ssl_certs"] is True
+    assert client_options[0]["max_retries"] == 0
+
+
+def test_gigachat_requires_authorization_key() -> None:
+    with pytest.raises(ValueError, match="GIGACHAT_CREDENTIALS"):
+        GigaChatProvider(Settings(gigachat_credentials=""))

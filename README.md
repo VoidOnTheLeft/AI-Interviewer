@@ -8,7 +8,7 @@
 
 - Python 3.11+, FastAPI, Pydantic
 - SQLite через SQLAlchemy; локальная база создаётся при запуске backend
-- `FakeProvider` для демо и тестов, заглушка `GigaChatProvider`
+- `FakeProvider` для демо и тестов, `GigaChatProvider` для реальных запросов
 - React, Vite и TypeScript для frontend
 - pytest и ruff
 
@@ -31,8 +31,12 @@ uv run uvicorn app.main:app --reload
 `http://localhost:8000/docs`. При первом запуске SQLite-файл
 `backend/ai_interviewer.sqlite3` и таблицы `surveys`, `sessions`, `messages`
 создаются автоматически. По умолчанию используется `LLM_PROVIDER=fake`.
-Провайдер выбирается параметром `LLM_PROVIDER=fake|gigachat`; GigaChat пока
-оставлен заглушкой, подключение ключа и клиента будет отдельным шагом.
+Для настоящих запросов установите `LLM_PROVIDER=gigachat` и заполните
+`GIGACHAT_CREDENTIALS` в локальном `.env` значением **Authorization Key** из
+проекта GigaChat API. Одного Client ID недостаточно; ключ не отправляйте в чат
+и не добавляйте в Git. Scope по умолчанию — `GIGACHAT_API_PERS`. При необходимости
+укажите путь к сертификату корневого центра через `GIGACHAT_CA_BUNDLE_FILE`;
+проверка TLS-сертификатов остаётся включённой.
 
 ## Создание опроса и чат респондента
 
@@ -63,7 +67,7 @@ Backend передаёт модели только
 Кризисные фразы обрабатываются кодом без вызова LLM: интервью завершается,
 а респонденту показываются контакты из `CRISIS_CONTACTS` в `.env`.
 `FakeProvider` возвращает пустую сводку без тем; для реальных выводов потребуется
-подключить GigaChatProvider.
+настроить `GigaChatProvider` и учётные данные в `.env`.
 
 ## Синтетические данные для демо
 
